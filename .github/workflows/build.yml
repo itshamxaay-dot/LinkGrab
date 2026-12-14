@@ -1,5 +1,7 @@
 name: Build APK
 on: [push, workflow_dispatch]
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -14,7 +16,7 @@ jobs:
           gradle-version: '8.11.1'
       - run: unzip LinkGrab.zip
       - run: gradle -p LinkGrab assembleDebug
-      - uses: actions/upload-artifact@v4
-        with:
-          name: LinkGrab-apk
-          path: LinkGrab/app/build/outputs/apk/debug/*.apk
+      - run: cp LinkGrab/app/build/outputs/apk/debug/*.apk LinkGrab.apk
+      - run: gh release create "build-${{ github.run_number }}" LinkGrab.apk --title "LinkGrab APK" --notes "Android app"
+        env:
+          GH_TOKEN: ${{ github.token }}
