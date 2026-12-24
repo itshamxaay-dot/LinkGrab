@@ -1,21 +1,32 @@
-name: Android CI
+name: Build APK from ZIP
 
 on:
   push:
     branches: ["**"]
-  pull_request:
+    paths: ["LinkGrab.zip", ".github/workflows/build.yaml"]
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
-    name: Build debug APK
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+
+      - name: Unzip project
+        run: |
+          zip=LinkGrab.zip
+          echo "Building from $zip"
+          unzip -q "$zip" -d "$RUNNER_TEMP/src"
+          settings=$(find "$RUNNER_TEMP/src" -maxdepth 3 -name settings.gradle | head -n 1)
+          if [ -z "$settings" ]; then
+            echo "::error::settings.gradle not found inside $zip"
+            exit 1
+          fi
+          echo "PROJECT=$(dirname "$settings")" >> "$GITHUB_ENV"
 
       - name: Set up JDK 17
         uses: actions/setup-java@v6
@@ -29,13 +40,17 @@ jobs:
           gradle-version: "8.11.1"
           cache-provider: basic
 
-      - name: Build
-        run: gradle --no-daemon assembleDebug
+      - name: Build APK
+        run: gradle --no-daemon -p "$PROJECT" assembleDebug
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v7
-        with:
-          name: LinkGrab-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
-          retention-days: 14
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(grep -oP "versionName\s+['\"]\K[^'\"]+" "$PROJECT/app/build.gradle")
+          apk="$RUNNER_TEMP/LinkGrab-$version.apk"
+          cp "$PROJECT"/app/build/outputs/apk/debug/*.apk "$apk"
+          gh release create "v$version-build$GITHUB_RUN_NUMBER" "$apk" \
+            --target "$GITHUB_SHA" \
+            --title "LinkGrab $version (build $GITHUB_RUN_NUMBER)" \
+            --notes "Debug APK for Android 10 or newer."
