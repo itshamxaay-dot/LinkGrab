@@ -12,7 +12,7 @@ permissions:
 env:
   BUILD_NUMBER: ${{ github.run_number }}
   APP_VERSION: '2.3.1'
-  PROJECT_ZIP: 'LinkGrab-2.3.1-polished.zip'
+  PROJECT_ZIP: 'LinkGrab.zip'
 
 jobs:
   build:
